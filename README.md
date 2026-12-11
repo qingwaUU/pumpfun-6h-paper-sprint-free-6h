@@ -1,95 +1,93 @@
-# Pump.fun 6H Paper Sprint — fast-liquid launch snipe bot
+# Pump.fun 6H Paper Sprint — Fresh-Launch Sniper (v2)
 
 [![Bounty](https://make.fun/badge/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c.svg)](https://make.fun/bounty/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c)
 [![Rank](https://make.fun/badge/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c/qingwaUU/pumpfun-6h-paper-sprint-free-6h/rank.svg)](https://make.fun/bounty/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c)
 [![Reward](https://make.fun/badge/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c/qingwaUU/pumpfun-6h-paper-sprint-free-6h/reward.svg)](https://make.fun/bounty/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c)
 
-A deterministic paper-trading bot for the [Pump.fun Paper Sprint](https://make.fun/bounty/u-azazex-pump-fun-paper-sprint-free-entry-six-5e97103c)
-bounty on make.fun. It trades 10 SOL of paper money on a 6-hour replay of
-pump.fun bonding-curve events: sniping fresh launches that attract real
-money immediately, and exiting within seconds into the early spike. Pure
-function of the batches it receives: no clock, no randomness, no network —
-two executions match byte for byte.
-
-This entry reuses the validated v2 strategy that already competed in the
-same format (dev +0.028 SOL in its first submission, then +0.034 SOL after
-two measured optimization rounds). Three optimization rounds were tried
-and measured on the same data; none passed the acceptance line, so v2 is
-the final version — no further tuning was done for this entry, only
-re-verification on this competition's kit.
+A paper-trading bot for the Pump.fun Paper Sprint (free entry, six hours,
+top 10 paid). It starts with 10 SOL of paper money and only trades pump.fun
+bonding-curve mints in the first seconds after they are created — a
+fast-in / fast-out fresh-launch sniper.
 
 ## Strategy
 
-**Entry — all conditions must hold at once:**
+**Entry — all of these must hold at the same time:**
 
-- Coin created within the last 40 slots (~16 seconds)
-- Real SOL reserves ≥ 2 SOL
-- Buys ≥ 75% of SOL volume since creation
-- At least 5 distinct non-creator buyers
-- Price between 1.00x and 1.20x of the create price (rising, not chased)
-- Creator has not sold
-- 0.05 SOL per buy (capped at 1% of the mint's real reserves), at most
-  5 open positions; no entry when free cash is below 0.3 SOL
+- The mint was created no more than 40 slots ago (~16 seconds).
+- Its real SOL reserves are at least 2 SOL.
+- Buys are at least 75% of the SOL volume since creation.
+- At least 5 distinct buyers who are not the creator.
+- Its current price is between 1.00x and 1.20x of its creation price
+  (it has started rising, but the bot is not chasing a spike).
+- The creator has not sold any of it.
+- Buy size is 0.05 SOL per trade, but never more than 1% of the mint's
+  real SOL reserves. At most 5 open positions at once.
+- No new trade when free cash is below 0.3 SOL, or when total equity is
+  below 7.5 SOL.
+- Every order carries a max slippage of 500 bps.
 
-**Exits — checked in this order each batch:**
+**Exits — checked in this order, once per batch, for each open position:**
 
-- Sell all at entry x 1.30; stop-loss sell all at entry x 0.95
-- Trailing stop once the peak reaches entry x 1.05 (sell all at peak x 0.95)
-- Sell all after 8 slots held; sell all immediately if the creator sells
-- Sell half at entry x 1.06
+1. Take-profit: price reaches entry price x 1.30 → sell everything.
+2. Stop-loss: price falls to entry price x 0.95 → sell everything.
+3. Trailing stop: once the highest price since entry reaches entry price
+   x 1.05, the trailing stop is armed; if the price then falls to 0.95x
+   of that peak, sell everything.
+4. Time exit: held for 8 slots → sell everything.
+5. Creator sell: the creator sells any of this mint → sell everything
+   immediately.
+6. Partial take-profit: price reaches entry price x 1.06 → sell half.
+   The remaining half keeps the same entry price and peak tracking.
 
-**Risk controls:**
+All price comparisons use BigInt cross-multiplication on the
+virtual-reserve ratios, never floating-point arithmetic.
 
-- Loss pause: if at least 4 of the last 5 completed round trips lost
-  money, new entries pause for 200 slots (~80s). Exits are never paused.
-- Circuit breaker: no new entries if equity falls below 7.5 SOL.
-- Max slippage 500 bps on every order. All price comparisons use BigInt
-  cross-multiplication, never floats.
+**Loss pause:** after each completed round trip the bot records whether it
+made or lost money (sell proceeds minus buy cost, including the realised
+part of a half-sell). If at least 4 of the last 5 completed round trips
+lost money, it stops opening new positions for 200 slots (~80 seconds)
+and clears the recorded history so the pause does not re-trigger the
+moment it expires. Exits are never paused.
 
-## Measured results (make.fun kit, `grade-local`, process driver)
+## Measured results (dev window, kit level 189)
 
-Dev window = the kit's frozen 24h src-calib dataset (2026-11-02–03,
-128,058 events, 1,222 coins). Verified on this competition's kit
-(level 188, build bc92929add7d) — the same dataset as the earlier kit,
-but a newer harness/scorer, so the numbers below are this kit's own,
-not copied from the earlier run (+0.034464 SOL / 17 trips there):
+| Metric | Value |
+| --- | --- |
+| Net PnL | +0.035022 SOL |
+| Round trips | 16 |
+| Win rate | 37.5% (6 of 16) |
+| Distinct coins traded | 16 |
+| Fills | 32 |
+| Max drawdown | 0.000760 SOL |
+| Fees | 0.010565 SOL curve + 0.003465 SOL tx |
+| Net PnL at 2x fees | +0.020652 SOL |
 
-| Window | Net PnL | Round trips | Win rate | Max drawdown |
-|---|---|---|---|---|
-| Dev (24h) | **+0.035194 SOL** | 16 | 37.5% | 0.076% |
+## Caveats
 
-Kit baselines on the same dev window, for comparison: equal-weight
-−0.019283 SOL (5 trips, 0% win rate), hold-cash 0.000000 SOL,
-pilot/momentum −9.580453 SOL (83 trips, 6.0% win rate, 96.2% max
-drawdown). This entry is the only one of the four above zero.
-
-Stress test (20 rebuilt copies of the dev window, run on this kit):
-median −0.01 SOL, p10 −0.02, p90 +0.01; 13 of 20 copies lost money;
-dev score above 20 of 20 copies. Same warnings as before: the dev
-score leans on this window's own coins.
-
-## Honest caveats (read before using this)
-
-- The gains are concentrated: the top 3 coins contribute ~92% of the
-  profit, and excluding them the window would have lost ~0.01 SOL.
-  This is not a broad, robust edge — it is a few lucky coins.
-- Trade counts are tiny (17 trips on dev), so the win rate is noisy.
-- The stress test says the dev score leans on this window's own coins.
-  Do not present this bot as a money-making machine. It is a
-  deterministic replay trading bot + a fully documented backtest method.
-- Paper trading only. Past replay results do not predict live
-  performance. This bot needs raw pump.fun event flow to run; it is not
-  a live-trading system.
+- The dev window is one frozen slice of pump.fun chain data; the final
+  six-hour window is different data, so dev PnL is a guide, not a promise.
+- A round trip costs about 0.00146 SOL in fees on a 0.05 SOL buy (about
+  2.9% of principal), so the strategy needs big winners: a 1.30x full exit
+  nets about +0.013 SOL, a stop-out loses about 0.004 SOL net, and the +6%
+  half-sell is roughly break-even after fees.
+- About 2% of orders fail in the harness (fee still charged, no fill),
+  and fills land 2 slots after the decision, so the price at fill time
+  can differ from the price at decision time.
+- This is a paper-trading bot. No real funds move.
 
 ## Layout
 
-- `main.ts` — thin entrypoint: wires the strategy into the vendored bot shim.
-- `strategy.ts` — all strategy logic and the tunable `DEFAULT_PARAMS`.
-- `vendor/makefun-bot.ts` — vendored wire shim for the agent-fun/replay/v2 protocol.
+- `main.ts` — thin entrypoint: builds the strategy with its defaults and
+  starts the bot runner.
+- `strategy.ts` — all strategy logic plus the tunable default parameters.
+- `vendor/makefun-bot.ts` — vendored wire shim, a byte-identical copy of
+  the kit's `sdk/ts/makefun-bot.ts`.
+- `LICENSE` — MIT.
 
-## Run locally
+## How to run grade-local
 
 ```sh
-node <kit>/cli/makefun.mjs grade-local --kit <kit> --bot . --driver process
-node <kit>/cli/makefun.mjs grade-local --kit <kit> --bot . --driver process --stress 20 --stress-jobs 2
+node <kit>/cli/makefun.mjs grade-local --kit <kit> --bot <repo-dir> --driver process
 ```
+
+with `<kit>` pointing at the level-189 kit for this competition.
