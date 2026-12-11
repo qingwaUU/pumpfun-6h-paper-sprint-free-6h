@@ -63,9 +63,10 @@ Kit baselines on the same dev window, for comparison: equal-weight
 pilot/momentum −9.580453 SOL (83 trips, 6.0% win rate, 96.2% max
 drawdown). This entry is the only one of the four above zero.
 
-Stress test (20 rebuilt copies of the dev window): median −0.01 SOL,
-p10 −0.02, p90 +0.01; 14 of 20 copies lost money; dev score above
-20 of 20 copies.
+Stress test (20 rebuilt copies of the dev window, run on this kit):
+median −0.01 SOL, p10 −0.02, p90 +0.01; 13 of 20 copies lost money;
+dev score above 20 of 20 copies. Same warnings as before: the dev
+score leans on this window's own coins.
 
 ## Honest caveats (read before using this)
 
